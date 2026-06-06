@@ -1,0 +1,5 @@
+# Enable Direnv
+
+```
+direnv allow
+```
