@@ -1,63 +1,24 @@
 // Bad velocity verlet N-Body code
-
 extern crate nalgebra as na;
 use na::{Vector2};
 use rand::{Rng, RngExt};
+use std::io::Write;
 
-const G: f64 = 1e-6; // gravitational constant
-const DT: f64 = 1e-4; // time step
-const EPS: f64 = 1e-6; // softening parameter
-const N_BODIES: usize = 3; // number of bodies to simulate
+pub mod render;
+pub mod body;
+use crate::body::Body;
 
-#[derive(Copy, Clone)]
-struct Body {
-    id: usize,
-    mass: f64,
-    pos: Vector2<f64>,
-    vel: Vector2<f64>,
-}
+const WIDTH: usize = 800;
+const HEIGHT: usize = 600;
 
-impl PartialEq for Body {
-    fn eq(&self, other: &Self) -> bool {
-        self.id == other.id
-    }
-}
+const DT: f64 = 1e-1; // time step
+const N_BODIES: usize = 6; // number of bodies to simulate
 
-impl Body {
-    fn simple() -> Self {
-        Body {
-            id: 0,
-            mass: 1.0,
-            pos: Vector2::new(0.0, 0.0),
-            vel: Vector2::new(0.0, 0.0),
-        }
-    }
 
-    fn set_random_pos<R: Rng>(&mut self, rng: &mut R) {
-        self.pos = Vector2::new(rng.random::<f64>(), rng.random::<f64>());
-    }
+fn main() -> std::io::Result<()> {
 
-    fn set_id(&mut self, id: usize) {
-        self.id = id;
-    }
-
-    fn acc(&self, bodies: &[Body; N_BODIES]) -> Vector2<f64> {
-        let mut acc: Vector2<f64> = Vector2::new(0.0, 0.0);
-        for other in bodies {
-            if self == other {
-                continue;
-            }
-            else {
-                let r_ij: Vector2<f64> = other.pos - self.pos;
-                acc += G * other.mass * (r_ij)/(r_ij.norm_squared() + EPS.powi(2)).powf(3.0/2.0);
-            }
-        }
-
-        return acc;
-    }
-}
-
-fn main() {
+    let mut stdout = std::io::stdout().lock();
+    let mut fb = crate::render::FrameBuffer::new(WIDTH, HEIGHT);
 
     let mut rng = rand::rng();
 
@@ -66,7 +27,7 @@ fn main() {
     // initialize positions and IDs
     let mut i: usize = 0;
     for body in &mut bodies {
-        body.set_random_pos(&mut rng);
+        body.set_random(&mut rng);
         body.set_id(i);
         i += 1;
     }
@@ -75,7 +36,7 @@ fn main() {
     let mut acc_new: [Vector2<f64>; N_BODIES] = [Vector2::zeros(); N_BODIES];
 
     // endless loop
-    'time_loop: loop {
+    loop {
 
         // velocity verlet algorithm
         // first compute all current accelerations
@@ -98,8 +59,27 @@ fn main() {
             bodies[i].vel += 0.5 * (acc_old[i] + acc_new[i]) * DT
         }
 
-       for body in bodies {
-        println!("New position for {:?} is {:?}", body.id, body.pos)
-       }
+       // --- the actual rendering ---
+        fb.clear();
+
+        for body in &bodies {
+            // scale from [-1.0, 1.0] to [0, WIDTH] bzw. [0, HEIGHT]
+            // Wir multiplizieren mit 250.0, damit das System die Bildschirmhöhe gut ausnutzt
+            let screen_x = (body.pos.x * 250.0) + (WIDTH as f64 / 2.0);
+            
+            // y is negative
+            let screen_y = (-body.pos.y * 250.0) + (HEIGHT as f64 / 2.0);
+
+            // draw planets
+            fb.draw_circle(screen_x, screen_y, 5, 255, 0, 0);
+        }
+
+        // --- send bytes to mpv ---
+        if stdout.write_all(&fb.pixels).is_err() {
+            // in case mpv is interrupted
+            break;
+        }
     }
+
+    Ok(())
 }
