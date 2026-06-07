@@ -31,8 +31,8 @@ impl Body {
 
     pub fn set_random<R: Rng>(&mut self, rng: &mut R) {
 
-        // random position between -1 and 1
-        self.pos = Vector2::new(2.0 * (rng.random::<f64>() - 0.5), 2.0 * (rng.random::<f64>() - 0.5));
+        // random position between 0 and 1
+        self.pos = Vector2::new(0.1 + rng.random::<f64>()*0.8, 0.1 + rng.random::<f64>() * 0.8);
 
         // random but slow velocity
         // self.vel = Vector2::new(0.1 * (rng.random::<f64>() - 0.5), 0.1 * (rng.random::<f64>() - 0.5));

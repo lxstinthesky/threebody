@@ -1,18 +1,17 @@
 // Bad velocity verlet N-Body code
 extern crate nalgebra as na;
 use na::{Vector2};
-use rand::{Rng, RngExt};
 use std::io::Write;
 
 pub mod render;
 pub mod body;
 use crate::body::Body;
 
-const WIDTH: usize = 800;
-const HEIGHT: usize = 600;
+const WIDTH: usize = 1920;
+const HEIGHT: usize = 1080;
 
 const DT: f64 = 1e-1; // time step
-const N_BODIES: usize = 6; // number of bodies to simulate
+const N_BODIES: usize = 3; // number of bodies to simulate
 
 
 fn main() -> std::io::Result<()> {
@@ -63,15 +62,14 @@ fn main() -> std::io::Result<()> {
         fb.clear();
 
         for body in &bodies {
-            // scale from [-1.0, 1.0] to [0, WIDTH] bzw. [0, HEIGHT]
-            // Wir multiplizieren mit 250.0, damit das System die Bildschirmhöhe gut ausnutzt
-            let screen_x = (body.pos.x * 250.0) + (WIDTH as f64 / 2.0);
+            // scale from [0.0, 1.0] to [0, WIDTH] / [0, HEIGHT]
+            let screen_x = body.pos.x * (WIDTH as f64);
             
             // y is negative
-            let screen_y = (-body.pos.y * 250.0) + (HEIGHT as f64 / 2.0);
+            let screen_y = (1.0 - body.pos.y) * (HEIGHT as f64);
 
             // draw planets
-            fb.draw_circle(screen_x, screen_y, 5, 255, 0, 0);
+            fb.draw_circle(screen_x, screen_y, 5, 0, 0, 255);
         }
 
         // --- send bytes to mpv ---
