@@ -45,6 +45,7 @@ fn main() -> std::io::Result<()> {
         
         // update position
         for i in 0..N_BODIES {
+            bodies[i].lpos = bodies[i].pos;
             bodies[i].pos += bodies[i].vel * DT + 0.5 * acc_old[i] * DT.powi(2);
         }
 
@@ -59,17 +60,20 @@ fn main() -> std::io::Result<()> {
         }
 
        // --- the actual rendering ---
-        fb.clear();
+        //fb.clear();
+        fb.fade();
 
         for body in &bodies {
-            // scale from [0.0, 1.0] to [0, WIDTH] / [0, HEIGHT]
+            // Berechne die aktuelle Bildschirmposition (wie bisher)
             let screen_x = body.pos.x * (WIDTH as f64);
-            
-            // y is negative
             let screen_y = (1.0 - body.pos.y) * (HEIGHT as f64);
 
-            // draw planets
-            fb.draw_circle(screen_x, screen_y, 5, 0, 0, 255);
+            // Berechne die BILDSHIRMPOSITION des LETZTEN Frames
+            let last_screen_x = body.lpos.x * (WIDTH as f64);
+            let last_screen_y = (1.0 - body.lpos.y) * (HEIGHT as f64);
+
+            // Zeichne die durchgehende Spur vom letzten zum aktuellen Punkt
+            fb.draw_body_trail(last_screen_x, last_screen_y, screen_x, screen_y, 4, 20, 20, 20);
         }
 
         // --- send bytes to mpv ---

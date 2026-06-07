@@ -10,6 +10,7 @@ pub struct Body {
     id: usize,
     pub mass: f64,
     pub pos: Vector2<f64>,
+    pub lpos: Vector2<f64>, // last position
     pub vel: Vector2<f64>,
 }
 
@@ -25,6 +26,7 @@ impl Body {
             id: 0,
             mass: 1.0,
             pos: Vector2::new(0.0, 0.0),
+            lpos: Vector2::new(0.0, 0.0),
             vel: Vector2::new(0.0, 0.0),
         }
     }
