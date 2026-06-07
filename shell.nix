@@ -4,6 +4,7 @@ pkgs.mkShell {
   nativeBuildInputs = with pkgs; [ rustc cargo gcc rustfmt clippy ];
 
   packages = [
+    pkgs.mpv
   ];
 
   inputsFrom = []; # get dependencies of other packages
