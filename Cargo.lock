@@ -407,7 +407,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "threebody"
+name = "threebody-bin"
 version = "0.1.0"
 dependencies = [
  "nalgebra",
