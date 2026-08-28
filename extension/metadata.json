@@ -1,0 +1,8 @@
+{
+  "uuid": "threebody@henrik.local",
+  "name": "Threebody Live Wallpaper",
+  "description": "Renders threebody N-Body simulation (SHM) as live desktop background. Reads /dev/shm/threebody-shm.rgba at 60fps via Clutter.Canvas.",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "version": 1,
+  "url": "https://github.com/henrik/threebody"
+}

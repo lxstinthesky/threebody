@@ -16,7 +16,7 @@ const FRAME_TIME: Duration = Duration::from_micros(1_000_000 / TARGET_FPS);
 fn print_help() {
     eprintln!("threebody - N-Body live wallpaper for GNOME Wayland");
     eprintln!("Usage: threebody [OPTIONS]");
-    eprintln!("  --wallpaper  Set as live desktop background (GNOME gsettings) @ 60fps");
+    eprintln!("  --wallpaper  Live desktop background via SHM + Shell extension @ 60fps");
     eprintln!("  --stdout     Stream raw RGBA frames to stdout @ 60fps");
     eprintln!("  --help       Show this help");
 }
@@ -52,7 +52,7 @@ fn main() -> std::io::Result<()> {
         match wallpaper::GnomeWallpaperSink::new(simulation::WIDTH, simulation::HEIGHT) {
             Ok(mut sink) => {
                 eprintln!("Running as GNOME live wallpaper ({}x{} @ 60fps)", sink.width(), sink.height());
-                eprintln!("Updating /tmp/threebody-live-wallpaper.png via gsettings...");
+                eprintln!("Writing SHM to {} (consumed by GNOME Shell extension)", wallpaper::SHM_PATH);
                 return run_with_sink(&mut sink);
             }
             Err(e) => {

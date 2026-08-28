@@ -1,64 +1,44 @@
+use std::fs::{File, OpenOptions};
+use std::io::{Seek, SeekFrom, Write};
 use std::path::PathBuf;
-use std::process::Command;
 use crate::sink::FrameSink;
+
+pub const SHM_PATH: &str = "/dev/shm/threebody-shm.rgba";
 
 pub struct GnomeWallpaperSink {
     width: usize,
     height: usize,
+    file: File,
     path: PathBuf,
-    frame_counter: u64,
-    throttle: u64,
 }
 
 impl GnomeWallpaperSink {
     pub fn new(width: usize, height: usize) -> Result<Self, String> {
-        if Command::new("gsettings").arg("--version").output().is_err() {
-            return Err("gsettings not found - not a GNOME session?".to_string());
-        }
-        let path = std::env::temp_dir().join("threebody-live-wallpaper.png");
-        Command::new("gsettings")
-            .args(["set", "org.gnome.desktop.background", "picture-options", "zoom"])
-            .output()
-            .ok();
-        Command::new("gsettings")
-            .args(["set", "org.gnome.desktop.background", "picture-options", "zoom"])
-            .output()
-            .ok();
-        Ok(Self { width, height, path, frame_counter: 0, throttle: 1 })
+        let path = PathBuf::from(SHM_PATH);
+        let size = width * height * 4;
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(&path)
+            .map_err(|e| format!("failed to create SHM file {path:?}: {e}"))?;
+        file.set_len(size as u64)
+            .map_err(|e| format!("failed to size SHM file: {e}"))?;
+        Ok(Self { width, height, file, path })
     }
 
-    fn apply(&self) -> std::io::Result<()> {
-        let uri = format!("file://{}", self.path.display());
-        let status = Command::new("gsettings")
-            .args(["set", "org.gnome.desktop.background", "picture-uri", &uri])
-            .status()
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-        if !status.success() {
-            return Err(std::io::Error::new(std::io::ErrorKind::Other, "gsettings picture-uri failed"));
-        }
-        let _ = Command::new("gsettings")
-            .args(["set", "org.gnome.desktop.background", "picture-uri-dark", &uri])
-            .status();
-        Ok(())
+    pub fn path(&self) -> &PathBuf {
+        &self.path
     }
 }
 
 impl FrameSink for GnomeWallpaperSink {
     fn submit(&mut self, frame: &[u8]) -> std::io::Result<()> {
-        self.frame_counter += 1;
-        if self.frame_counter % self.throttle != 0 {
-            return Ok(());
-        }
-        let mut img = image::RgbaImage::new(self.width as u32, self.height as u32);
-        for (i, pixel) in frame.chunks_exact(4).enumerate() {
-            let x = (i % self.width) as u32;
-            let y = (i / self.width) as u32;
-            if y < self.height as u32 {
-                img.put_pixel(x, y, image::Rgba([pixel[0], pixel[1], pixel[2], pixel[3]]));
-            }
-        }
-        img.save(&self.path).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
-        self.apply()
+        self.file.seek(SeekFrom::Start(0))?;
+        self.file.write_all(frame)?;
+        self.file.flush()?;
+        Ok(())
     }
     fn width(&self) -> usize { self.width }
     fn height(&self) -> usize { self.height }
