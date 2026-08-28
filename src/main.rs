@@ -52,7 +52,7 @@ fn main() -> std::io::Result<()> {
         match wallpaper::GnomeWallpaperSink::new(simulation::WIDTH, simulation::HEIGHT) {
             Ok(mut sink) => {
                 eprintln!("Running as GNOME live wallpaper ({}x{} @ 60fps)", sink.width(), sink.height());
-                eprintln!("Writing SHM to {} (consumed by GNOME Shell extension)", wallpaper::SHM_PATH);
+                eprintln!("Writing SHM to {} (consumed by GNOME Shell extension)", sink.path().display());
                 return run_with_sink(&mut sink);
             }
             Err(e) => {
