@@ -1,87 +1,67 @@
-// Bad velocity verlet N-Body code
 extern crate nalgebra as na;
-use na::{Vector2};
-use std::io::Write;
 
-pub mod render;
 pub mod body;
-use crate::body::Body;
+pub mod render;
+pub mod simulation;
+pub mod sink;
+pub mod wallpaper;
 
-const WIDTH: usize = 1920;
-const HEIGHT: usize = 1080;
+use simulation::Simulation;
+use sink::FrameSink;
+use std::time::{Duration, Instant};
 
-const DT: f64 = 1e-1; // time step
-const N_BODIES: usize = 3; // number of bodies to simulate
+const TARGET_FPS: u64 = 60;
+const FRAME_TIME: Duration = Duration::from_micros(1_000_000 / TARGET_FPS);
 
+fn print_help() {
+    eprintln!("threebody - N-Body live wallpaper for GNOME Wayland");
+    eprintln!("Usage: threebody [OPTIONS]");
+    eprintln!("  --wallpaper  Set as live desktop background (GNOME gsettings) @ 60fps");
+    eprintln!("  --stdout     Stream raw RGBA frames to stdout @ 60fps");
+    eprintln!("  --help       Show this help");
+}
 
-fn main() -> std::io::Result<()> {
-
-    let mut stdout = std::io::stdout().lock();
-    let mut fb = crate::render::FrameBuffer::new(WIDTH, HEIGHT);
-
-    let mut rng = rand::rng();
-
-    let mut bodies: [Body; N_BODIES] = [Body::simple(); N_BODIES];
-
-    // initialize positions and IDs
-    let mut i: usize = 0;
-    for body in &mut bodies {
-        body.set_random(&mut rng);
-        body.set_id(i);
-        i += 1;
-    }
-
-    let mut acc_old: [Vector2<f64>; N_BODIES] = [Vector2::zeros(); N_BODIES];
-    let mut acc_new: [Vector2<f64>; N_BODIES] = [Vector2::zeros(); N_BODIES];
-
-    // endless loop
+fn run_with_sink(sink: &mut dyn FrameSink) -> std::io::Result<()> {
+    let mut sim = Simulation::new();
     loop {
-
-        // velocity verlet algorithm
-        // first compute all current accelerations
-        for i in 0..N_BODIES {
-            acc_old[i] = bodies[i].acc(&bodies);
-        }
-        
-        // update position
-        for i in 0..N_BODIES {
-            bodies[i].lpos = bodies[i].pos;
-            bodies[i].pos += bodies[i].vel * DT + 0.5 * acc_old[i] * DT.powi(2);
-        }
-
-        // compute new acceleration
-        for i in 0..N_BODIES {
-            acc_new[i] = bodies[i].acc(&bodies);
-        }
-
-        // update velocity 
-        for i in 0..N_BODIES {
-            bodies[i].vel += 0.5 * (acc_old[i] + acc_new[i]) * DT
-        }
-
-       // --- the actual rendering ---
-        //fb.clear();
-        fb.fade();
-
-        for body in &bodies {
-            // Berechne die aktuelle Bildschirmposition (wie bisher)
-            let screen_x = body.pos.x * (WIDTH as f64);
-            let screen_y = (1.0 - body.pos.y) * (HEIGHT as f64);
-
-            // Berechne die BILDSHIRMPOSITION des LETZTEN Frames
-            let last_screen_x = body.lpos.x * (WIDTH as f64);
-            let last_screen_y = (1.0 - body.lpos.y) * (HEIGHT as f64);
-
-            // Zeichne die durchgehende Spur vom letzten zum aktuellen Punkt
-            fb.draw_body_trail(last_screen_x, last_screen_y, screen_x, screen_y, 4, 20, 20, 20);
-        }
-
-        // --- send bytes to mpv ---
-        if stdout.write_all(&fb.pixels).is_err() {
-            // in case mpv is interrupted
+        let frame_start = Instant::now();
+        sim.step();
+        sim.render();
+        if sink.submit(sim.frame()).is_err() {
             break;
         }
+        let elapsed = frame_start.elapsed();
+        if elapsed < FRAME_TIME {
+            std::thread::sleep(FRAME_TIME - elapsed);
+        }
+    }
+    Ok(())
+}
+
+fn main() -> std::io::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    let use_wallpaper = args.iter().any(|a| a == "--wallpaper");
+    let use_help = args.iter().any(|a| a == "--help" || a == "-h");
+
+    if use_help {
+        print_help();
+        return Ok(());
     }
 
-    Ok(())
+    if use_wallpaper {
+        match wallpaper::GnomeWallpaperSink::new(simulation::WIDTH, simulation::HEIGHT) {
+            Ok(mut sink) => {
+                eprintln!("Running as GNOME live wallpaper ({}x{} @ 60fps)", sink.width(), sink.height());
+                eprintln!("Updating /tmp/threebody-live-wallpaper.png via gsettings...");
+                return run_with_sink(&mut sink);
+            }
+            Err(e) => {
+                eprintln!("GNOME wallpaper failed: {e}");
+                return Err(std::io::Error::new(std::io::ErrorKind::Other, e));
+            }
+        }
+    }
+
+    let mut sink = sink::StdoutSink::new(simulation::WIDTH, simulation::HEIGHT);
+    run_with_sink(&mut sink)
 }
